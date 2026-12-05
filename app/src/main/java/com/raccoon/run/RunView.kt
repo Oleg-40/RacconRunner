@@ -938,6 +938,8 @@ class RunView(context: Context) : SurfaceView(context), SurfaceHolder.Callback, 
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
+        running = true
+        loopThread = null
         ensureThread()
     }
 
