@@ -192,7 +192,7 @@ class RunView(context: Context) : SurfaceView(context), SurfaceHolder.Callback, 
         }
     }
 
-        fun pause() { paused = true }
+    fun pause() { paused = true }
     fun resume() { paused = false }
     fun isPaused(): Boolean = paused
     fun stop() { running = false }
