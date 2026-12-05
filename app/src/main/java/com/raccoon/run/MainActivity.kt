@@ -232,7 +232,10 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         game.pause()
     }
-
+    override fun onResume() {
+        super.onResume()
+        game.resume()
+    }
     override fun onDestroy() {
         super.onDestroy()
         game.stop()
