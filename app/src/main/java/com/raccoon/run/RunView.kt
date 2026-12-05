@@ -149,8 +149,8 @@ class RunView(context: Context) : SurfaceView(context), SurfaceHolder.Callback, 
         bonusShields = shields
         bonusMagnets = magnets
         resetInternal()
-        running = true
-        ensureThread()
+        
+     
     }
 
     private fun resetInternal() {
