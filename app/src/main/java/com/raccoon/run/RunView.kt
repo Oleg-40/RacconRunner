@@ -150,7 +150,6 @@ class RunView(context: Context) : SurfaceView(context), SurfaceHolder.Callback, 
         bonusMagnets = magnets
         resetInternal()
         
-     
     }
 
     private fun resetInternal() {
