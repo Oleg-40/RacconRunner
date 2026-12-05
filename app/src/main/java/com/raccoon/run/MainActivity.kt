@@ -119,8 +119,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRocket).setOnClickListener { game.useRocket() }
         findViewById<Button>(R.id.btnShield).setOnClickListener { game.useShield() }
         findViewById<Button>(R.id.btnMagnet).setOnClickListener { game.useMagnet() }
-        findViewById<Button>(R.id.btnPause).setOnClickListener {
-            if (game.paused) { game.resume() } else { game.pause() }
+                findViewById<Button>(R.id.btnPause).setOnClickListener {
+            if (game.isPaused()) { game.resume() } else { game.pause() }
         }
 
         startLevel(level)
