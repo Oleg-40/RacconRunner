@@ -81,7 +81,8 @@ class RunView(context: Context) : View(context) {
     private var isSliding = false
     private var slideTime = 0f
     private var hurtFlash = 0f
-    private var slowUntil = 0L             // ил/пружина: замедление
+    private var slowUntil = 0L
+    private var boostUntil = 0L             // ил/пружина: замедление
 
     // бонусы
     private var shieldUntil = 0L
@@ -120,6 +121,7 @@ class RunView(context: Context) : View(context) {
         const val TYPE_ROCKET = 7
         const val TYPE_SHIELD = 8
         const val TYPE_MAGNET = 9
+        const val TYPE_PORTAL = 10
     }
 
     private val objects = mutableListOf<Obj>()
@@ -156,8 +158,8 @@ class RunView(context: Context) : View(context) {
         deathReason = ""
         throwGraceMs = 0L
         metersResumeMark = 0f
-        lavaGapMeters = 55f - level * 0.25f
-        if (lavaGapMeters < 30f) lavaGapMeters = 30f
+        lavaGapMeters = 80f - level * 0.5f
+        if (lavaGapMeters < 45f) lavaGapMeters = 45f
         worldX = 0f
         raccoonY = 0f
         velY = 0f
@@ -166,6 +168,7 @@ class RunView(context: Context) : View(context) {
         slideTime = 0f
         hurtFlash = 0f
         slowUntil = 0L
+        boostUntil = 0L
         shieldUntil = 0L
         magnetUntil = 0L
         rocketActive = 0L
@@ -303,7 +306,8 @@ class RunView(context: Context) : View(context) {
 
         // замедление от лужи/пружины
         val slowFactor = if (nowMs < slowUntil) 0.55f else 1f
-        val moveDelta = speed * slowFactor * dt
+        val boostFactor = if (nowMs < boostUntil) 1.7f else 1f
+        val moveDelta = speed * slowFactor * boostFactor * dt
         worldX += moveDelta
         meters += moveDelta / 12f         // 12 пикселей = 1 метр
 
@@ -313,7 +317,7 @@ class RunView(context: Context) : View(context) {
             lavaGapMeters = max(lavaGapMeters, 60f)
             if (rocketActive <= 0) onMessage?.invoke("Ракета кончилась")
         } else {
-            lavaGapMeters -= (moveDelta / 12f) * 0.32f
+            lavaGapMeters -= (moveDelta / 12f) * 0.15f
         }
         if (lavaGapMeters <= 0f) {
             die("Лава догнала енота")
@@ -378,7 +382,19 @@ class RunView(context: Context) : View(context) {
             if (!overlapX) continue
 
             when (o.type) {
-                TYPE_COIN -> {
+                TYPE_PORTAL -> {
+                val cy = groundY - 95f
+                val pulse = (0.85f + 0.15f * sin(timeAnim / 180.0).toFloat())
+                paint.color = 0x3329B6F6
+                c.drawOval(RectF(sx - 34f * pulse, cy - 46f * pulse, sx + 34f * pulse, cy + 46f * pulse), paint)
+                paint.color = 0xFF7C4DFF.toInt()
+                c.drawOval(RectF(sx - 26f, cy - 38f, sx + 26f, cy + 38f), paint)
+                paint.color = 0xFF40C4FF.toInt()
+                c.drawOval(RectF(sx - 17f, cy - 28f, sx + 17f, cy + 28f), paint)
+                paint.color = 0xFFE1F5FE.toInt()
+                c.drawOval(RectF(sx - 7f, cy - 14f, sx + 7f, cy + 14f), paint)
+            }
+            TYPE_COIN -> {
                     if (nowMs < magnetUntil || raccoonY < 120f || inVerticalRange(o)) {
                         o.used = true
                         coinsInLevel++
@@ -403,6 +419,12 @@ class RunView(context: Context) : View(context) {
                     o.used = true
                     magnetUntil = System.currentTimeMillis() + magnetMs
                     onMessage?.invoke("Магнит на 12 секунд")
+                    updateStatus()
+                }
+                TYPE_PORTAL -> {
+                    o.used = true
+                    boostUntil = System.currentTimeMillis() + 1600
+                    onMessage?.invoke("Портал! Рывок вперёд")
                     updateStatus()
                 }
                 TYPE_PUDDLE -> {
@@ -459,7 +481,7 @@ class RunView(context: Context) : View(context) {
         }
         hearts--
         hurtFlash = 1f
-        lavaGapMeters -= 9f
+        lavaGapMeters -= 5f
         onHurtSound?.invoke()
         onMessage?.invoke(text)
         if (hearts <= 0) die("Енот потерял все сердечки")
@@ -480,7 +502,7 @@ class RunView(context: Context) : View(context) {
     fun continueRun(): Boolean {
         if (!gameOver) return false
         hearts = heartCount
-        lavaGapMeters = 45f
+        lavaGapMeters = 60f
         throwGraceMs = 2500L
         hurtFlash = 0f
         gameOver = false
@@ -503,15 +525,16 @@ class RunView(context: Context) : View(context) {
             r < 88 -> {
                 // дорожка монет
                 var cx = x
-                val count = 3 + rnd.nextInt(4)
+                val count = 10 + rnd.nextInt(6)
                 for (i in 0 until count) {
                     objects.add(Obj(cx, TYPE_COIN, 30f, 30f))
                     cx += 46f
                 }
             }
-            r < 91 -> objects.add(Obj(x, TYPE_ROCKET, 42f, 42f))
-            r < 95 -> objects.add(Obj(x, TYPE_SHIELD, 42f, 42f))
-            else -> objects.add(Obj(x, TYPE_MAGNET, 42f, 42f))
+            r < 89 -> objects.add(Obj(x, TYPE_ROCKET, 42f, 42f))
+            r < 92 -> objects.add(Obj(x, TYPE_SHIELD, 42f, 42f))
+            r < 94 -> objects.add(Obj(x, TYPE_MAGNET, 42f, 42f))
+            else -> objects.add(Obj(x, TYPE_PORTAL, 56f, 76f))
         }
     }
 
@@ -538,6 +561,46 @@ class RunView(context: Context) : View(context) {
     override fun onDraw(c: Canvas) {
         super.onDraw(c)
         drawScene(c)
+        if (gameOver) drawGameOver(c)
+        drawDanger(c)
+    }
+
+    private fun drawDanger(c: Canvas) {
+        if (levelWon || gameOver) return
+        if (lavaGapMeters > 20f) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val closeness = 1f - (lavaGapMeters / 20f).coerceIn(0f, 1f)
+        val pulse = (0.6f + 0.4f * abs(sin(timeAnim / 220.0)).toFloat()) * (0.7f + 0.3f * closeness)
+        val frameW = 12f + 14f * pulse
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = frameW
+        paint.color = ((140 * pulse).toInt() shl 24) or 0xFFFF1744.toInt()
+        c.drawRect(frameW / 2f, frameW / 2f, w - frameW / 2f, h - frameW / 2f, paint)
+        paint.style = Paint.Style.FILL
+        paint.color = 0xFFFFEEEE.toInt()
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = w * 0.042f
+        c.drawText("ЛАВА БЛИЗКО", w / 2f, h * 0.16f, paint)
+        paint.textAlign = Paint.Align.LEFT
+    }
+
+    private fun drawGameOver(c: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        paint.color = 0xCC000000.toInt()
+        c.drawRect(0f, 0f, w, h, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSize = w * 0.085f
+        c.drawText(deathReason, w / 2f, h * 0.34f, paint)
+        paint.textSize = w * 0.055f
+        c.drawText("Монет собрано: $lastCoins", w / 2f, h * 0.44f, paint)
+        c.drawText("Пройдено: ${meters.toInt()} м", w / 2f, h * 0.51f, paint)
+        paint.color = 0xFFFFD277.toInt()
+        paint.textSize = w * 0.05f
+        c.drawText("Нажмите, чтобы начать заново", w / 2f, h * 0.63f, paint)
+        paint.textAlign = Paint.Align.LEFT
     }
 
     private fun drawScene(c: Canvas) {
@@ -737,6 +800,16 @@ class RunView(context: Context) : View(context) {
         for (k in 0..3) {
             val dx = left + widthPx * (0.2f + 0.25f * k)
             c.drawCircle(dx, groundY - 90f - sin(t + k).toFloat() * 20f, 26f, paint)
+        }
+
+        // искры
+        val sparkT = timeAnim / 260.0
+        for (k in 0 until 12) {
+            val baseX = ((k * 149) % width.toInt()).toFloat()
+            val phase = (sparkT + k * 0.37) % 1.0
+            val sy = groundY - (phase * 170.0).toFloat()
+            paint.color = ((255 * (1.0 - phase)).toInt().coerceIn(0,255) shl 24) or 0xFFFFB300.toInt()
+            c.drawCircle(baseX + sin(phase * 9.0 + k).toFloat() * 10f, sy, (2.5 + (1.0-phase)*3.0).toFloat(), paint)
         }
 
         // предупреждение при близости
